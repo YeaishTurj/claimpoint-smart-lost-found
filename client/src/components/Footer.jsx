@@ -140,10 +140,10 @@ const Footer = () => {
                   <Phone size={16} className="text-emerald-400" />
                 </div>
                 <a
-                  href="tel:+8801700000000"
+                  href="tel:+8809611222333"
                   className="hover:text-emerald-400 transition-colors"
                 >
-                  +880 1700-000000
+                  +880 9611-222333
                 </a>
               </motion.div>
               <motion.div
@@ -154,10 +154,10 @@ const Footer = () => {
                   <Mail size={16} className="text-emerald-400" />
                 </div>
                 <a
-                  href="mailto:support@claimpoint.com.bd"
+                  href="mailto:support@claimpoint.app"
                   className="hover:text-emerald-400 transition-colors"
                 >
-                  support@claimpoint.com.bd
+                  support@claimpoint.app
                 </a>
               </motion.div>
               <motion.div

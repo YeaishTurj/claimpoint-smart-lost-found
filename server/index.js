@@ -14,6 +14,7 @@ import { initCronJobs } from "./src/utils/cron.js";
 import cookieParser from "cookie-parser";
 
 const app = express();
+app.set("trust proxy", 1);
 
 const allowedOrigins = (process.env.CORS_ORIGIN || "http://localhost:5173")
   .split(",")
@@ -61,6 +62,10 @@ const PORT = process.env.PORT || 5000;
 
 app.get("/", (req, res) => {
   res.send("ClaimPoint Smart Lost & Found Backend is running.");
+});
+
+app.get("/api/health", (req, res) => {
+  res.status(200).json({ status: "ok" });
 });
 
 initCronJobs();

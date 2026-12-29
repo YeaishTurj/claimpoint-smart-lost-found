@@ -50,12 +50,12 @@ export default function PageShell({
         </div>
       )}
 
-      {/* 3. Main Content Wrapper */}
-      <main className={`relative z-10 ${v.padding}`.trim()}>
+      {/* 3. Content Wrapper */}
+      <div className={`relative z-10 ${v.padding}`.trim()}>
         <div className={`${v.container} ${containerClassName}`.trim()}>
           {children}
         </div>
-      </main>
+      </div>
 
       {/* 4. Footer Spacer (Optional, ensures content doesn't hit the bottom edge) */}
       <div className="h-20 w-full pointer-events-none" />
