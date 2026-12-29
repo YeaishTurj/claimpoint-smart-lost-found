@@ -1,10 +1,41 @@
-<!-- cmnt for final commit -->
+<div align="center">
 
 # ClaimPoint — Smart Lost & Found Management System
 
-[➡️ Project Overview & System Workflow (Full Details)](./README_PROJECT_OVERVIEW.md)
+**Role-based lost & found platform with local AI-powered claim verification.**
 
-ClaimPoint is a full-stack lost & found system with **role-based dashboards** (Admin / Staff / User) and **local AI-powered claim verification**. Staff can post found items (with hidden verification details), users can submit claims, and the backend assigns a **match percentage** using a local embedding model.
+[![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react)](https://react.dev/)
+[![Vite](https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vite.dev/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-38BDF8?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![Node.js](https://img.shields.io/badge/Node.js-Express_5-339933?style=flat-square&logo=node.js&logoColor=white)](https://expressjs.com/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Drizzle_ORM-4169E1?style=flat-square&logo=postgresql&logoColor=white)](https://orm.drizzle.team/)
+[![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](./LICENSE)
+
+[**Watch Demo on YouTube**](https://youtu.be/vMFaQN0N8js) · [**Project Overview & Workflow**](./README_PROJECT_OVERVIEW.md)
+
+</div>
+
+---
+
+## Table of Contents
+
+- [Tech Stack](#tech-stack)
+- [Demo](#demo)
+- [What This Repo Contains](#what-this-repo-contains)
+- [Project Structure (Matches Repo)](#project-structure-matches-repo)
+- [Quick Start (Dev)](#quick-start-dev)
+- [Default Admin + Staff Password](#default-admin--staff-password)
+- [Authentication Notes (Important)](#authentication-notes-important)
+- [API Routes (Actual)](#api-routes-actual)
+- [Local AI Matching (How It Works)](#local-ai-matching-how-it-works)
+- [Background Jobs](#background-jobs)
+- [Deployment](#deployment)
+- [Development Commands (Actual)](#development-commands-actual)
+- [License](#license)
+
+---
+
+ClaimPoint is a full-stack lost & found system with **role-based dashboards** (Admin / Staff / User) and **local AI-powered claim verification**. Staff can post found items (with hidden verification details), users can submit claims, and the backend assigns a **match percentage** using a local embedding model (with a lightweight fallback matcher for low-memory hosts).
 
 ## Tech Stack
 
@@ -174,6 +205,8 @@ Server uses these env vars (see `server/.env.example`):
 
 - `NODE_ENV` (development/production)
 - `PORT` (default 5000)
+- `CORS_ORIGIN` (comma-separated list of allowed frontend origins, e.g., `http://localhost:5173`)
+- `USE_LIGHTWEIGHT_MATCHER` (set to `true` on low-memory hosts such as 512 MB free tiers to use the lexical/bigram cosine fallback instead of loading `all-MiniLM-L6-v2`)
 - `DATABASE_URL` (PostgreSQL connection string)
 - `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_PORT` (used by `server/docker-compose.yml` if you run Postgres via Docker)
 - `JWT_SECRET` (signing secret)
@@ -286,13 +319,18 @@ URLs:
 
 ## Authentication Notes (Important)
 
-- Backend stores the JWT in an **HTTP-only cookie** named `token`.
-- Frontend API calls must send cookies (`withCredentials: true`).
-- CORS is configured in the server for `http://localhost:5173` (update `server/index.js` for production).
+- Backend stores the JWT in an **HTTP-only cookie** named `token` (`sameSite: "none"` and `secure: true` when `NODE_ENV=production`; `sameSite: "lax"` in development).
+- Express runs with `app.set("trust proxy", 1)` so secure cookies work behind reverse proxies (Render, Railway, etc.).
+- Frontend API calls send cookies (`withCredentials: true`).
+- CORS allowed origins are configured dynamically via the `CORS_ORIGIN` environment variable (comma-separated, trailing slashes stripped).
 
 ## API Routes (Actual)
 
 Base URL: `http://localhost:5000/api`
+
+### Health Check
+
+- `GET /api/health` (returns `{ status: "ok" }` for uptime checks)
 
 ### Auth — `/auth`
 
@@ -352,12 +390,29 @@ Claim verification is done locally during claim submission:
   - task: `feature-extraction`
   - model: `Xenova/all-MiniLM-L6-v2`
 - It computes cosine similarity and stores the result as `match_percentage` on the claim.
+- **Low-memory fallback:** When `USE_LIGHTWEIGHT_MATCHER=true` (or if `Xenova/all-MiniLM-L6-v2` fails to load due to memory limits), `localMatcher.js` automatically falls back to a deterministic lexical + character-bigram cosine similarity scorer so claims still receive meaningful match percentages on 512 MB free-tier hosts.
 
 This is **local inference** (no external API calls).
 
 ## Background Jobs
 
 - A cron job runs hourly to remove expired pending registrations from `usersPendingTable` (older than 24 hours).
+
+## Deployment
+
+ClaimPoint deploys cleanly with **Vercel** (frontend) + **Render / Railway** (backend) + **PostgreSQL** (Neon / Supabase / Render Postgres):
+
+### Backend (`server/`)
+- **Root Directory:** `server`
+- **Build Command:** `npm install`
+- **Start Command:** `npm start` (`node index.js`)
+- **Health Check Path:** `/api/health`
+- **Required Env Vars:** `NODE_ENV=production`, `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN=https://<your-frontend>.vercel.app`, `USE_LIGHTWEIGHT_MATCHER=true` (recommended on 512 MB free tier), SMTP vars (`EMAIL_*`), Cloudinary vars (`CLOUDINARY_*`), and `ADMIN_*` / `STAFF_DEFAULT_PASSWORD`.
+- After the first deploy, run `npm run db:push` and `npm run seed` against your production `DATABASE_URL`.
+
+### Frontend (`client/`)
+- Both root `vercel.json` and `client/vercel.json` include SPA rewrites targeting `client/dist`.
+- Set `VITE_API_BASE_URL=https://<your-backend>.onrender.com` (no trailing slash), plus `VITE_CLOUDINARY_CLOUD_NAME` and `VITE_CLOUDINARY_UPLOAD_PRESET`.
 
 ## Development Commands (Actual)
 
@@ -367,9 +422,11 @@ npm run setup          # install root + server + client deps
 npm run dev            # start server + client (concurrently)
 npm run dev:server     # start only backend
 npm run dev:client     # start only frontend
+npm run build          # build frontend (client/dist)
 
 # Server
 cd server
+npm start              # node index.js (production)
 npm run dev            # nodemon index.js
 npm run db:push        # drizzle-kit push
 npm run db:studio      # drizzle-kit studio
