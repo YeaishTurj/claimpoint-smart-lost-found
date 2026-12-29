@@ -4,6 +4,8 @@
 
 **Role-based lost & found platform with local AI-powered claim verification.**
 
+Staff post found items with hidden verification details, users submit claims, and the backend scores every claim automatically using local embeddings — no external AI API costs.
+
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react)](https://react.dev/)
 [![Vite](https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vite.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-38BDF8?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
@@ -19,35 +21,68 @@
 
 ## Table of Contents
 
-- [Tech Stack](#tech-stack)
-- [Demo](#demo)
-- [What This Repo Contains](#what-this-repo-contains)
-- [Project Structure (Matches Repo)](#project-structure-matches-repo)
-- [Quick Start (Dev)](#quick-start-dev)
-- [Default Admin + Staff Password](#default-admin--staff-password)
-- [Authentication Notes (Important)](#authentication-notes-important)
-- [API Routes (Actual)](#api-routes-actual)
-- [Local AI Matching (How It Works)](#local-ai-matching-how-it-works)
-- [Background Jobs](#background-jobs)
+- [What Problem It Solves](#what-problem-it-solves)
+- [Main Workflow](#main-workflow)
+- [Key Features & Roles](#key-features--roles)
+- [Demo & Screenshots](#demo--screenshots)
+- [Architecture & Tech Stack](#architecture--tech-stack)
+- [Repository Structure](#repository-structure)
+- [API Reference](#api-reference)
+- [Local AI Matching & Background Jobs](#local-ai-matching--background-jobs)
+- [Getting Started](#getting-started)
+- [Available Scripts & Verification](#available-scripts--verification)
 - [Deployment](#deployment)
-- [Development Commands (Actual)](#development-commands-actual)
+- [Security Notes](#security-notes)
 - [License](#license)
 
 ---
 
-ClaimPoint is a full-stack lost & found system with **role-based dashboards** (Admin / Staff / User) and **local AI-powered claim verification**. Staff can post found items (with hidden verification details), users can submit claims, and the backend assigns a **match percentage** using a local embedding model (with a lightweight fallback matcher for low-memory hosts).
+## What Problem It Solves
 
-## Tech Stack
+Campus and organizational lost-and-found desks struggle with fraudulent claims and slow manual verification. ClaimPoint streamlines the process using three core pillars:
 
-- **Frontend:** React 19, Vite, Tailwind CSS, Framer Motion
-- **Backend:** Node.js (ESM) + Express 5
-- **DB:** PostgreSQL + Drizzle ORM
-- **Auth:** JWT stored in **HTTP-only cookie** (`token`)
-- **AI Matching:** `@huggingface/transformers` (local embeddings + cosine similarity)
-- **Email:** Nodemailer (OTP verification + claim status updates)
-- **Images:** Cloudinary
+1. **Hidden Verification Details**: Staff store private item attributes (`hidden_details`) that are never exposed on public listings.
+2. **Local AI Claim Scoring**: Claims are compared against hidden details using a local embedding model (with a lightweight fallback for low-memory hosts) to produce a `match_percentage`.
+3. **Role-Based Human Review**: Staff audit scored claims before approving, rejecting, or marking items as collected, triggering automated email updates.
 
-## Demo
+---
+
+## Main Workflow
+
+```text
+User / Staff
+ ↓
+Register & Verify Email via OTP
+ ↓
+Staff Posts Found Item (Public + Hidden Details)
+ ↓
+User Browses Items & Submits Claim
+ ↓
+Local AI Matcher Computes Match Score
+ ↓
+Staff Reviews & Approves / Rejects / Marks Collected
+ ↓
+Automated Email Notification Sent to User
+```
+
+---
+
+## Key Features & Roles
+
+### Roles
+- **`USER`**: Registers with email OTP verification, submits lost reports, browses public found items, and files or manages claims.
+- **`STAFF`**: Posts and manages found items (with hidden verification details), views lost reports, and approves, rejects, or marks claims collected.
+- **`ADMIN`**: Provisions and updates staff accounts and activates or deactivates user accounts.
+
+### Core Features
+- Email OTP verification and automated claim status emails via Nodemailer
+- Cloudinary image uploads for found items and lost reports
+- Local AI claim verification with deterministic low-memory fallback
+- Hourly cleanup cron job for expired pending registrations
+
+---
+
+## Demo & Screenshots
 
 Quick preview:
 
@@ -57,389 +92,236 @@ Full demo video:
 
 [![ClaimPoint Demo Video](https://img.youtube.com/vi/vMFaQN0N8js/0.jpg)](https://youtu.be/vMFaQN0N8js)
 
-_(Click the image above to watch the demo on YouTube)_
-
-> 📚 **For a detailed understanding of the system workflow, user roles, and complete feature documentation**, please read the [**Project Overview & System Workflow Guide**](./README_PROJECT_OVERVIEW.md).
+_(Click the image above to watch the demo on YouTube. For a deeper walkthrough of roles and workflows, see [README_PROJECT_OVERVIEW.md](./README_PROJECT_OVERVIEW.md).)_
 
 ---
 
-## What This Repo Contains
+## Architecture & Tech Stack
 
-- Users can register and verify email via OTP
-- Users can create lost reports
-- Staff can create and manage found items (public + hidden details)
-- Users can claim found items; backend computes and stores a local AI match score
-- Staff can approve/reject/collect claims; users get email status updates
-- Admin can manage staff accounts and activate/deactivate users
+- **Client**: React 19 SPA built with Vite, Tailwind CSS, and Framer Motion, communicating with the API using credentialed cookie requests.
+- **Server**: Node.js (ESM) + Express 5 REST API with Drizzle ORM connected to PostgreSQL.
+- **Local AI Layer**: `@huggingface/transformers` running `Xenova/all-MiniLM-L6-v2` locally, with a deterministic lexical + character-bigram fallback matcher for 512 MB free tiers.
 
-## Project Structure (Matches Repo)
+### Frontend (`client/`)
 
-```
+| Technology    | Version | Purpose                           |
+| ------------- | ------- | --------------------------------- |
+| React         | 19      | UI rendering                      |
+| Vite          | —       | Build tool & dev server           |
+| Tailwind CSS  | —       | Utility-first styling             |
+| Framer Motion | —       | UI transitions and animations     |
+
+### Backend, Database & Services (`server/`)
+
+| Technology                  | Version | Purpose                                        |
+| --------------------------- | ------- | ---------------------------------------------- |
+| Node.js (ESM) + Express     | 5       | REST API server                                |
+| PostgreSQL + Drizzle ORM    | —       | Relational database & type-safe query builder  |
+| JWT (HTTP-only Cookie)      | —       | Session authentication (`token` cookie)        |
+| `@huggingface/transformers` | —       | Local embedding generation & cosine similarity |
+| Nodemailer                  | —       | OTP verification & claim status emails         |
+| Cloudinary                  | —       | Image hosting & uploads                        |
+
+---
+
+## Repository Structure
+
+```text
 claimpoint-smart-lost-found/
-├── CONTRIBUTING.md
-├── LICENSE
-├── package.json
-├── README.md
 ├── client/
-│   ├── eslint.config.js
-│   ├── index.html
-│   ├── package.json
-│   ├── README.md
+│   ├── vercel.json                       # SPA rewrite config for Vercel
 │   ├── vite.config.js
+│   ├── package.json
 │   └── src/
 │       ├── App.jsx
-│       ├── index.css
-│       ├── main.jsx
-│       ├── assets/
-│       ├── components/
-│       │   ├── ClaimDetailsModal.jsx
-│       │   ├── Footer.jsx
-│       │   ├── ItemCard.jsx
-│       │   ├── itemDetailsModal.jsx
-│       │   ├── LostReportDetailsModal.jsx
-│       │   ├── Navbar.jsx
-│       │   ├── StaffClaimDetailsModal.jsx
-│       │   ├── StaffLostReportDetailsModal.jsx
-│       │   └── modal/
-│       │       ├── LoginModal.jsx
-│       │       └── RegisterModal.jsx
-│       ├── context/
-│       │   └── auth.context.jsx
-│       ├── lib/
-│       │   └── api.js
-│       ├── pages/
-│       │   ├── AboutPage.jsx
-│       │   ├── AddFoundItemPage.jsx
-│       │   ├── AddLostItemReportPage.jsx
-│       │   ├── AddStaffPage.jsx
-│       │   ├── BrowseFoundItems.jsx
-│       │   ├── ChangePasswordPage.jsx
-│       │   ├── ClaimDetailsPage.jsx
-│       │   ├── ClaimItemPage.jsx
-│       │   ├── ContactPage.jsx
-│       │   ├── HomePage.jsx
-│       │   ├── HowItWorks.jsx
-│       │   ├── index.js
-│       │   ├── LoginPage.jsx
-│       │   ├── ManageClaimsPage.jsx
-│       │   ├── ManageItemsPage.jsx
-│       │   ├── ManageLostReportsPage.jsx
-│       │   ├── ManageStaffsPage.jsx
-│       │   ├── ManageUsersPage.jsx
-│       │   ├── MyDashboardPage.jsx
-│       │   ├── MyProfilePage.jsx
-│       │   ├── RegisterPage.jsx
-│       │   ├── UpdateItemPage.jsx
-│       │   ├── UpdateProfilePage.jsx
-│       │   ├── UpdateReportPage.jsx
-│       │   ├── UpdateStaffPage.jsx
-│       │   └── VerificationPage.jsx
-│       └── services/
-│           └── api.js
-└── server/
-    ├── docker-compose.yml
-    ├── drizzle.config.js
-    ├── index.js
-    ├── package.json
-    ├── config/
-    │   └── cloudinary.js
-    ├── scripts/
-    │   └── seed-admin.js
-    ├── services/
-    │   ├── email.js
-    │   └── localMatcher.js
-    └── src/
-        ├── index.js
-        ├── controllers/
-        │   ├── admin.controller.js
-        │   ├── auth.controller.js
-        │   ├── item.controller.js
-        │   ├── staff.controller.js
-        │   └── user.controller.js
-        ├── middlewares/
-        │   ├── auth.middleware.js
-        │   ├── optionalAuth.middleware.js
-        │   └── roleAuth.middleware.js
-        ├── models/
-        │   ├── index.js
-        │   ├── item.model.js
-        │   └── user.model.js
-        ├── routes/
-        │   ├── admin.routes.js
-        │   ├── auth.routes.js
-        │   ├── item.routes.js
-        │   ├── staff.routes.js
-        │   └── user.routes.js
-        └── utils/
-            ├── cron.js
-            └── emailTemplates.js
+│       ├── components/                   # Modals, Navbar, Footer, ItemCard
+│       ├── context/auth.context.jsx      # Auth state provider
+│       ├── lib/api.js                    # Credentialed API client
+│       ├── pages/                        # Public, User, Staff & Admin views
+│       └── services/api.js
+├── server/
+│   ├── docker-compose.yml                # Local PostgreSQL service
+│   ├── drizzle.config.js                 # Drizzle schema & migration config
+│   ├── index.js                          # Express app, CORS, trust proxy, health check
+│   ├── config/cloudinary.js
+│   ├── scripts/seed-admin.js             # Initial admin user seeder
+│   ├── services/
+│   │   ├── email.js                      # Nodemailer transport
+│   │   └── localMatcher.js               # Embedding + lightweight fallback matcher
+│   └── src/
+│       ├── controllers/                  # Admin, Auth, Item, Staff, User
+│       ├── middlewares/                  # Auth, optionalAuth, roleAuth
+│       ├── models/                       # Drizzle table definitions
+│       ├── routes/                       # Route modules
+│       └── utils/                        # Hourly cleanup cron & email templates
+├── demo/ClaimPoint-demo.gif
+├── docs/
+├── CONTRIBUTING.md
+├── LICENSE
+├── README_PROJECT_OVERVIEW.md
+└── package.json
 ```
 
-## Quick Start (Dev)
+---
+
+## API Reference
+
+Base URL: `http://localhost:5000/api`
+
+### Health Check
+- `GET /api/health` — Returns `{ status: "ok" }` for uptime monitoring
+
+### Auth — `/api/auth`
+- `POST /api/auth/register` — Register account and send OTP email
+- `POST /api/auth/login` — Sign in (sets HTTP-only `token` cookie)
+- `POST /api/auth/logout` — Clear auth cookie _(auth)_
+- `GET /api/auth/verify-email?code=XXXXXX&email=user@example.com` — Verify OTP
+- `GET /api/auth/resend-verification-code?email=user@example.com` — Resend OTP
+- `GET /api/auth/profile` · `PATCH /api/auth/profile` _(auth)_
+- `PUT /api/auth/change-password` _(auth)_
+
+### Public / Optional Auth — `/api/items`
+- `GET /api/items/found-items` — Safe public columns for visitors; full rows for staff/admin
+- `GET /api/items/found-items/:id`
+
+### User (`USER`) — `/api/user`
+- `POST /api/user/lost-reports` · `GET /api/user/lost-reports` · `GET /api/user/lost-reports/:id`
+- `PATCH /api/user/lost-reports/:id` · `DELETE /api/user/lost-reports/:id`
+- `POST /api/user/claims/:id` — Submit claim for found item `:id` (runs local AI matcher)
+- `GET /api/user/claims` · `GET /api/user/claims/:id` · `DELETE /api/user/claims/:id`
+
+### Staff (`STAFF`) — `/api/staff`
+- `POST /api/staff/found-items` · `PATCH /api/staff/found-items/:itemId` · `DELETE /api/staff/found-items/:itemId`
+- `GET /api/staff/claims` · `GET /api/staff/claims/:claimId` · `PATCH /api/staff/claims/:claimId`
+- `GET /api/staff/lost-reports` · `GET /api/staff/lost-reports/:reportId`
+
+### Admin (`ADMIN`) — `/api/admin`
+- `POST /api/admin/staffs` · `PATCH /api/admin/staffs/:staffId`
+- `GET /api/admin/staffs` · `GET /api/admin/staffs/:staffId`
+- `GET /api/admin/users` · `PATCH /api/admin/users/:userId/deactivate` · `PATCH /api/admin/users/:userId/activate`
+
+---
+
+## Local AI Matching & Background Jobs
+
+- When a user calls `POST /api/user/claims/:id`, `server/services/localMatcher.js` loads the item's `hidden_details` from PostgreSQL and compares it against the claim description.
+- By default, it runs `feature-extraction` with `Xenova/all-MiniLM-L6-v2` locally and computes cosine similarity to store `match_percentage`.
+- **Low-memory fallback:** Set `USE_LIGHTWEIGHT_MATCHER=true` (or if the model cannot load under memory limits) to use the built-in deterministic lexical + character-bigram cosine similarity scorer.
+- **Background cleanup:** An hourly cron job deletes expired unverified registrations from `usersPendingTable` (older than 24 hours).
+
+---
+
+## Getting Started
 
 ### Prerequisites
+- **Node.js** 18+
+- **Docker + Docker Compose** (recommended) or **PostgreSQL 14+**
 
-- Node.js 18+
-- Docker + Docker Compose (recommended)
-- PostgreSQL 14+ (15 recommended) if you don’t use Docker
-
-### 1) Install dependencies
+### 1. Clone and Install
 
 ```bash
-git clone https://github.com/YeaishTurj/claimpoint-smart-lost-found
+git clone https://github.com/YeaishTurj/claimpoint-smart-lost-found.git
 cd claimpoint-smart-lost-found
 npm run setup
 ```
 
-If you want a single command that also starts Postgres (Docker), creates tables, seeds admin, and starts dev servers, jump to **One Command (Docker)** below.
-
-### 2) Environment variables
-
-#### Server env
+### 2. Configure Environment Variables
 
 ```bash
 cp server/.env.example server/.env
-```
-
-Server uses these env vars (see `server/.env.example`):
-
-- `NODE_ENV` (development/production)
-- `PORT` (default 5000)
-- `CORS_ORIGIN` (comma-separated list of allowed frontend origins, e.g., `http://localhost:5173`)
-- `USE_LIGHTWEIGHT_MATCHER` (set to `true` on low-memory hosts such as 512 MB free tiers to use the lexical/bigram cosine fallback instead of loading `all-MiniLM-L6-v2`)
-- `DATABASE_URL` (PostgreSQL connection string)
-- `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_PORT` (used by `server/docker-compose.yml` if you run Postgres via Docker)
-- `JWT_SECRET` (signing secret)
-- `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASS`, `EMAIL_FROM`
-- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
-- `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_FULLNAME`, `ADMIN_PHONE` (used by seed)
-- `STAFF_DEFAULT_PASSWORD` (default password for newly created staff)
-
-#### Client env
-
-```bash
 cp client/.env.example client/.env
 ```
 
-Client env vars (see `client/.env.example`):
+- **Server (`server/.env`)**: `NODE_ENV`, `PORT` (`5000`), `CORS_ORIGIN`, `USE_LIGHTWEIGHT_MATCHER`, `DATABASE_URL`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_PORT`, `JWT_SECRET`, `EMAIL_*`, `CLOUDINARY_*`, `ADMIN_*`, `STAFF_DEFAULT_PASSWORD`.
+- **Client (`client/.env`)**: `VITE_API_BASE_URL` (`http://localhost:5000`), `VITE_CLOUDINARY_CLOUD_NAME`, `VITE_CLOUDINARY_UPLOAD_PRESET`.
 
-- `VITE_API_BASE_URL` (default `http://localhost:5000`)
-- `VITE_CLOUDINARY_CLOUD_NAME`
-- `VITE_CLOUDINARY_UPLOAD_PRESET`
-
-### 3) Database setup
-
-Run PostgreSQL locally or via Docker.
-
-Option A — quick Docker container:
-
-```bash
-docker run --name claimpoint-postgres \
-  -e POSTGRES_DB=claimpoint_db \
-  -e POSTGRES_USER=postgres \
-  -e POSTGRES_PASSWORD=something_secure \
-  -p 5432:5432 \
-  -d postgres:15
-```
-
-Option B — using the included Compose file:
-
-- `server/docker-compose.yml` expects `DB_NAME`, `DB_USER`, `DB_PASSWORD` (and optional `DB_PORT`).
-- Put them in `server/.env` (recommended) or export them in your shell.
+### 3. Database Setup & Seed
 
 ```bash
 cd server
 docker compose up -d
-```
-
-Then apply schema + seed admin:
-
-```bash
-cd server
 npm run db:push
 npm run seed
 ```
 
-### One Command (Docker)
+### 4. Run Locally
 
-After you create `server/.env` and `client/.env`, you can run:
-
-```bash
-npm run bootstrap:docker
-```
-
-This will install dependencies, start Postgres via Docker Compose, run `db:push`, run the seed script, and then start the dev servers.
-
-### Running on a fresh PC (Docker) — step by step
-
-1. Install (one time): Git + Node.js 18+ + Docker + Docker Compose
-
-2. Clone:
-
-```bash
-git clone https://github.com/YeaishTurj/claimpoint-smart-lost-found
-cd claimpoint-smart-lost-found
-```
-
-3. Put your original env files in place:
-
-- Place your client env as `client/.env` (if you have `client.env`, rename it to `.env`)
-- Place your server env as `server/.env` (if you have `server.env`, rename it to `.env`)
-
-4. Run the project:
-
-```bash
-npm run bootstrap:docker
-```
-
-5. Open:
-
-- Frontend: http://localhost:5173
-- Backend: http://localhost:5000
-
-If Docker fails with a permissions error, fix Docker permissions (recommended) instead of running npm with sudo.
-
-### 4) Start the app
-
-From repo root:
+From the repo root:
 
 ```bash
 npm run dev
 ```
 
-URLs:
+- **Frontend:** [http://localhost:5173](http://localhost:5173)
+- **Backend:** [http://localhost:5000](http://localhost:5000)
 
-- Frontend: http://localhost:5173
-- Backend: http://localhost:5000
+### One Command (Docker)
 
-## Default Admin + Staff Password
+After creating `server/.env` and `client/.env`:
 
-- Admin is created by the seed script using `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `server/.env`.
-- New staff accounts created by Admin use `STAFF_DEFAULT_PASSWORD` from `server/.env`.
+```bash
+npm run bootstrap:docker
+```
 
-## Authentication Notes (Important)
+This installs dependencies, starts PostgreSQL via Docker Compose, pushes the schema, seeds the admin user, and launches both dev servers.
 
-- Backend stores the JWT in an **HTTP-only cookie** named `token` (`sameSite: "none"` and `secure: true` when `NODE_ENV=production`; `sameSite: "lax"` in development).
-- Express runs with `app.set("trust proxy", 1)` so secure cookies work behind reverse proxies (Render, Railway, etc.).
-- Frontend API calls send cookies (`withCredentials: true`).
-- CORS allowed origins are configured dynamically via the `CORS_ORIGIN` environment variable (comma-separated, trailing slashes stripped).
+### Default Admin + Staff Password
+- Admin is seeded from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `server/.env`.
+- Newly created staff accounts use `STAFF_DEFAULT_PASSWORD` from `server/.env`.
 
-## API Routes (Actual)
+---
 
-Base URL: `http://localhost:5000/api`
+## Available Scripts & Verification
 
-### Health Check
+| Command                                | Description                                         |
+| -------------------------------------- | --------------------------------------------------- |
+| `npm run setup`                        | Install root, server, and client dependencies       |
+| `npm run dev`                          | Start server and client concurrently                |
+| `npm run build`                        | Build frontend bundle (`client/dist`)               |
+| `cd server && npm start`               | Start production server (`node index.js`)           |
+| `cd server && npm run db:push`         | Push Drizzle schema to PostgreSQL                   |
+| `cd server && npm run db:studio`       | Open Drizzle Studio                                 |
+| `cd server && npm run seed`            | Seed initial admin account                          |
+| `cd client && npm run lint`            | Run ESLint across frontend source files             |
+| `cd client && npm run build`           | Verify production Vite build                        |
 
-- `GET /api/health` (returns `{ status: "ok" }` for uptime checks)
-
-### Auth — `/auth`
-
-- `POST /api/auth/register`
-- `POST /api/auth/login`
-- `POST /api/auth/logout` (requires cookie auth)
-- `GET /api/auth/verify-email?code=XXXXXX&email=user@example.com`
-- `GET /api/auth/resend-verification-code?email=user@example.com`
-- `GET /api/auth/profile` (requires cookie auth)
-- `PATCH /api/auth/profile` (requires cookie auth)
-- `PUT /api/auth/change-password` (requires cookie auth)
-
-### Public/Optional Auth — `/items`
-
-- `GET /api/items/found-items` (public; staff/admin see full rows, public sees only safe columns)
-- `GET /api/items/found-items/:id`
-
-### User (USER role) — `/user`
-
-- `POST /api/user/lost-reports`
-- `GET /api/user/lost-reports`
-- `GET /api/user/lost-reports/:id`
-- `PATCH /api/user/lost-reports/:id`
-- `DELETE /api/user/lost-reports/:id`
-- `POST /api/user/claims/:id` (submit a claim for found item `:id`)
-- `GET /api/user/claims`
-- `GET /api/user/claims/:id`
-- `DELETE /api/user/claims/:id`
-
-### Staff (STAFF role) — `/staff`
-
-- `POST /api/staff/found-items`
-- `PATCH /api/staff/found-items/:itemId`
-- `DELETE /api/staff/found-items/:itemId`
-- `GET /api/staff/claims`
-- `GET /api/staff/claims/:claimId`
-- `PATCH /api/staff/claims/:claimId` (update claim status; sends email)
-- `GET /api/staff/lost-reports`
-- `GET /api/staff/lost-reports/:reportId`
-
-### Admin (ADMIN role) — `/admin`
-
-- `POST /api/admin/staffs`
-- `PATCH /api/admin/staffs/:staffId`
-- `GET /api/admin/staffs`
-- `GET /api/admin/staffs/:staffId`
-- `GET /api/admin/users`
-- `PATCH /api/admin/users/:userId/deactivate`
-- `PATCH /api/admin/users/:userId/activate`
-
-## Local AI Matching (How It Works)
-
-Claim verification is done locally during claim submission:
-
-- When a user calls `POST /api/user/claims/:id`, the backend loads the found item’s `hidden_details` from DB.
-- The matcher (`server/services/localMatcher.js`) embeds both texts using:
-  - task: `feature-extraction`
-  - model: `Xenova/all-MiniLM-L6-v2`
-- It computes cosine similarity and stores the result as `match_percentage` on the claim.
-- **Low-memory fallback:** When `USE_LIGHTWEIGHT_MATCHER=true` (or if `Xenova/all-MiniLM-L6-v2` fails to load due to memory limits), `localMatcher.js` automatically falls back to a deterministic lexical + character-bigram cosine similarity scorer so claims still receive meaningful match percentages on 512 MB free-tier hosts.
-
-This is **local inference** (no external API calls).
-
-## Background Jobs
-
-- A cron job runs hourly to remove expired pending registrations from `usersPendingTable` (older than 24 hours).
+---
 
 ## Deployment
 
-ClaimPoint deploys cleanly with **Vercel** (frontend) + **Render / Railway** (backend) + **PostgreSQL** (Neon / Supabase / Render Postgres):
+ClaimPoint deploys cleanly on **Vercel** (frontend) + **Render / Railway** (backend) + **PostgreSQL** (Neon / Supabase / Render):
 
 ### Backend (`server/`)
 - **Root Directory:** `server`
 - **Build Command:** `npm install`
 - **Start Command:** `npm start` (`node index.js`)
 - **Health Check Path:** `/api/health`
-- **Required Env Vars:** `NODE_ENV=production`, `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN=https://<your-frontend>.vercel.app`, `USE_LIGHTWEIGHT_MATCHER=true` (recommended on 512 MB free tier), SMTP vars (`EMAIL_*`), Cloudinary vars (`CLOUDINARY_*`), and `ADMIN_*` / `STAFF_DEFAULT_PASSWORD`.
+- **Required Env Vars:** `NODE_ENV=production`, `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN=https://<your-frontend>.vercel.app`, `USE_LIGHTWEIGHT_MATCHER=true` (recommended on 512 MB free tier), `EMAIL_*`, `CLOUDINARY_*`, `ADMIN_*`, `STAFF_DEFAULT_PASSWORD`.
 - After the first deploy, run `npm run db:push` and `npm run seed` against your production `DATABASE_URL`.
 
 ### Frontend (`client/`)
-- Both root `vercel.json` and `client/vercel.json` include SPA rewrites targeting `client/dist`.
+- Both root and `client/vercel.json` include SPA rewrites targeting `client/dist`.
 - Set `VITE_API_BASE_URL=https://<your-backend>.onrender.com` (no trailing slash), plus `VITE_CLOUDINARY_CLOUD_NAME` and `VITE_CLOUDINARY_UPLOAD_PRESET`.
 
-## Development Commands (Actual)
+---
 
-```bash
-# Root
-npm run setup          # install root + server + client deps
-npm run dev            # start server + client (concurrently)
-npm run dev:server     # start only backend
-npm run dev:client     # start only frontend
-npm run build          # build frontend (client/dist)
+## Security Notes
 
-# Server
-cd server
-npm start              # node index.js (production)
-npm run dev            # nodemon index.js
-npm run db:push        # drizzle-kit push
-npm run db:studio      # drizzle-kit studio
-npm run seed           # seed admin user
+- **Secret Protection**: Never commit `server/.env`, `client/.env`, SMTP passwords, JWT secrets, or Cloudinary keys.
+- **Cross-Domain Cookie Safety**: JWTs live in HTTP-only cookies (`sameSite: "none"` and `secure: true` in production; `sameSite: "lax"` in dev) with `app.set("trust proxy", 1)` for reverse proxies.
+- **Dynamic CORS Allowlist**: Origins are strictly checked against the comma-separated `CORS_ORIGIN` variable.
+- **Role & Data Isolation**: `hidden_details` are excluded from public item responses and all admin/staff endpoints enforce middleware role checks server-side.
 
-# Client
-cd client
-npm run dev
-npm run build
-npm run lint
-npm run preview
-```
+---
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+This project is licensed under the [MIT License](./LICENSE).
+
+---
+
+<div align="center">
+
+Built with React · Express · PostgreSQL · Drizzle ORM
+
+</div>
