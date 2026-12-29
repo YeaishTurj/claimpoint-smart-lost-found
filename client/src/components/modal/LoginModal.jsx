@@ -77,9 +77,13 @@ const LoginModal = ({ isOpen, onClose, onSwitchToRegister }) => {
   };
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
+    <>
+      <AnimatePresence>
+        {isOpen && (
+          <div
+            key="login-modal-overlay"
+            className="fixed inset-0 z-[120] flex items-center justify-center p-4"
+          >
           {/* Backdrop with blur */}
           <motion.div
             initial={{ opacity: 0 }}
@@ -209,7 +213,7 @@ const LoginModal = ({ isOpen, onClose, onSwitchToRegister }) => {
                 <motion.div
                   whileHover={{ scale: 1.05, y: -2 }}
                   transition={{ type: "spring", stiffness: 300 }}
-                  className="bg-white/5 backdrop-blur-md p-4 rounded-xl border border-emerald-500/20 hover:bg-white/10 hover:border-emerald-500/40 transition-all cursor-pointer"
+                  className="bg-white/5 backdrop-blur-md p-4 rounded-xl border border-emerald-500/20 hover:bg-white/10 hover:border-emerald-500/40 transition-all"
                 >
                   <ShieldCheck size={24} className="text-emerald-400 mb-2" />
                   <p className="text-white text-xs font-bold">
@@ -222,7 +226,7 @@ const LoginModal = ({ isOpen, onClose, onSwitchToRegister }) => {
                 <motion.div
                   whileHover={{ scale: 1.05, y: -2 }}
                   transition={{ type: "spring", stiffness: 300 }}
-                  className="bg-white/5 backdrop-blur-md p-4 rounded-xl border border-teal-500/20 hover:bg-white/10 hover:border-teal-500/40 transition-all cursor-pointer"
+                  className="bg-white/5 backdrop-blur-md p-4 rounded-xl border border-teal-500/20 hover:bg-white/10 hover:border-teal-500/40 transition-all"
                 >
                   <Zap size={24} className="text-teal-400 mb-2" />
                   <p className="text-white text-xs font-bold">AI Matching</p>
@@ -233,7 +237,7 @@ const LoginModal = ({ isOpen, onClose, onSwitchToRegister }) => {
                 <motion.div
                   whileHover={{ scale: 1.05, y: -2 }}
                   transition={{ type: "spring", stiffness: 300 }}
-                  className="bg-white/5 backdrop-blur-md p-4 rounded-xl border border-cyan-500/20 hover:bg-white/10 hover:border-cyan-500/40 transition-all cursor-pointer"
+                  className="bg-white/5 backdrop-blur-md p-4 rounded-xl border border-cyan-500/20 hover:bg-white/10 hover:border-cyan-500/40 transition-all"
                 >
                   <MapPin size={24} className="text-cyan-400 mb-2" />
                   <p className="text-white text-xs font-bold">Item Tracking</p>
@@ -242,7 +246,7 @@ const LoginModal = ({ isOpen, onClose, onSwitchToRegister }) => {
                 <motion.div
                   whileHover={{ scale: 1.05, y: -2 }}
                   transition={{ type: "spring", stiffness: 300 }}
-                  className="bg-white/5 backdrop-blur-md p-4 rounded-xl border border-amber-500/20 hover:bg-white/10 hover:border-amber-500/40 transition-all cursor-pointer"
+                  className="bg-white/5 backdrop-blur-md p-4 rounded-xl border border-amber-500/20 hover:bg-white/10 hover:border-amber-500/40 transition-all"
                 >
                   <Users size={24} className="text-amber-400 mb-2" />
                   <p className="text-white text-xs font-bold">Multi-Role</p>
@@ -359,6 +363,9 @@ const LoginModal = ({ isOpen, onClose, onSwitchToRegister }) => {
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
+                      aria-label={
+                        showPassword ? "Hide password" : "Show password"
+                      }
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-emerald-400 p-1.5 transition-colors"
                     >
                       {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -429,12 +436,13 @@ const LoginModal = ({ isOpen, onClose, onSwitchToRegister }) => {
           </motion.div>
         </div>
       )}
+      </AnimatePresence>
       <ForgotPasswordModal
         isOpen={showForgotPassword}
         onClose={() => setShowForgotPassword(false)}
         onSwitchToLogin={() => setShowForgotPassword(false)}
       />
-    </AnimatePresence>
+    </>
   );
 };
 

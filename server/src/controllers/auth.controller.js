@@ -12,10 +12,10 @@ import { sendVerificationEmail } from "../../services/email.js";
 import { generateEmailTemplate } from "../utils/emailTemplates.js";
 
 const isProd = process.env.NODE_ENV === "production";
-const baseCookieOptions = {
+export const baseCookieOptions = {
   httpOnly: true,
   secure: isProd,
-  sameSite: isProd ? "strict" : "Lax",
+  sameSite: isProd ? "none" : "lax",
   path: "/",
 };
 

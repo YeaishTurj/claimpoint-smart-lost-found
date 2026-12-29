@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import { eq } from "drizzle-orm";
 import { db } from "../index.js";
 import { usersTable } from "../models/index.js";
+import { baseCookieOptions } from "../controllers/auth.controller.js";
 
 export const authenticateToken = async (req, res, next) => {
   const token = req.cookies.token;
@@ -19,7 +20,7 @@ export const authenticateToken = async (req, res, next) => {
       .where(eq(usersTable.id, decoded.id));
 
     if (!user || !user.is_active) {
-      res.clearCookie("token"); // Kick them out
+      res.clearCookie("token", baseCookieOptions); // Kick them out
       return res
         .status(403)
         .json({ message: "Account is inactive. Access denied." });
@@ -28,7 +29,7 @@ export const authenticateToken = async (req, res, next) => {
     req.user = decoded;
     next();
   } catch (error) {
-    res.clearCookie("token");
+    res.clearCookie("token", baseCookieOptions);
     return res.status(403).json({ message: "Invalid session" });
   }
 };

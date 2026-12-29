@@ -4,6 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "start": "node index.js",
     "dev": "nodemon index.js",
     "db:push": "npx drizzle-kit push",
     "db:studio": "npx drizzle-kit studio",
